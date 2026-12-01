@@ -1,5 +1,5 @@
 const root = new URL(self.registration.scope);
-const cacheName = 'research-writing-pwa-' + root.pathname + '6eb12d448a7a7367';
+const cacheName = 'research-writing-pwa-' + root.pathname + 'c13939e67a78f35b';
 const shell = ["index.html", "app.js", "style.css", "browser-api.js", "documents.js", "prompts.js", "task-rules.mjs", "compare.js", "catalog.json", "providers.json", "policy.md", "vendor/fflate/browser.js", "vendor/diff/array.js", "vendor/diff/base.js", "manifest.webmanifest", "mobile-install.js", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 const assets = new Set(shell.map(path => new URL(path, root).pathname));
 const home = new URL('index.html', root).pathname;

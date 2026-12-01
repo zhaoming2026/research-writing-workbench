@@ -151,16 +151,21 @@ async function readPdf(bytes, forceOcr) {
 export async function importDocument(body) {
   if (!body.filename || !body.content_base64) throw Error('文件为空，或浏览器无法读取。');
   if (body.content_base64.length > Math.ceil(MAX_FILE / 3) * 4) throw Error('单文件大小上限为 30 MB。');
-  const bytes = Uint8Array.from(atob(body.content_base64), value => value.charCodeAt(0));
   const extension = body.filename.split('.').pop().toLowerCase();
   let result;
-  if (extension === 'pdf') result = await readPdf(bytes, body.force_ocr);
-  else if (extension === 'docx') result = readWord(bytes);
-  else if (['txt', 'md', 'tex', 'csv', 'json'].includes(extension)) {
-    const blocks = decoder.decode(bytes).split(/\r?\n\s*\r?\n/).filter(text => text.trim())
-      .map((text, i) => ({ text, location: '文本段落 ' + (i + 1), kind: 'paragraph' }));
-    result = { blocks, warnings: [] };
-  } else throw Error('请选择 PDF、DOCX、TXT、Markdown、LaTeX、CSV 或 JSON。');
+  const readNativePDF = globalThis.nativeWorkbench?.readPDF;
+  if (extension === 'pdf' && readNativePDF) {
+    result = await readNativePDF(body.content_base64, body.force_ocr);
+  } else {
+    const bytes = Uint8Array.from(atob(body.content_base64), value => value.charCodeAt(0));
+    if (extension === 'pdf') result = await readPdf(bytes, body.force_ocr);
+    else if (extension === 'docx') result = readWord(bytes);
+    else if (['txt', 'md', 'tex', 'csv', 'json'].includes(extension)) {
+      const blocks = decoder.decode(bytes).split(/\r?\n\s*\r?\n/).filter(text => text.trim())
+        .map((text, i) => ({ text, location: '文本段落 ' + (i + 1), kind: 'paragraph' }));
+      result = { blocks, warnings: [] };
+    } else throw Error('请选择 PDF、DOCX、TXT、Markdown、LaTeX、CSV 或 JSON。');
+  }
   const id = globalThis.crypto?.randomUUID?.() || globalThis.nativeWorkbench?.documentId()
     || Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   const blocks = result.blocks.map((block, i) => ({ ...block, id: 'B' + String(i + 1).padStart(4, '0') }));
@@ -177,7 +182,9 @@ export function removeDocument(id) {
 }
 
 export async function previewPage(id, number) {
-  const page = await files.get(id)?.pdf?.getPage(number);
+  const pdf = files.get(id)?.pdf;
+  if (pdf?.previewBlob) return pdf.previewBlob(number);
+  const page = await pdf?.getPage(number);
   if (!page) throw Error('PDF 页面预览已失效。');
   const canvas = await renderPage(page, 1250);
   try {
