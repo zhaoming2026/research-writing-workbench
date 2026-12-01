@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>研稿 · 科研写作工作台（公开版）</title><link rel="stylesheet" href="./style.css"><link rel="icon" href="data:,"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>研稿 · 科研写作工作台（公开版）</title><link rel="stylesheet" href="./style.css"><link rel="icon" href="data:,"><meta name="theme-color" content="#23584a"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-180.png"></head>
 <body>
 <header><a class="brand" href="./"><span class="brand-mark">研</span><span>研稿<small>RESEARCH WRITING DESK</small></span></a><div class="header-right"><span id="connection" class="connection">公开版 · 模型未配置</span><button id="model-open" class="quiet">配置模型 ↗</button></div></header>
 <main>
@@ -17,7 +17,7 @@
 <div id="comparison-view" class="view" hidden><p class="muted">完成处理或导入终稿后，显示最初原文与最终稿的逐句对照。</p></div>
 <pre id="prompt-view" class="view code" hidden></pre><div id="scope-view" class="view" hidden><p class="muted">上传文件后可核对来源、选择处理范围，并记录公式、表格与 OCR 的核对状态。</p></div>
 </section>
-<footer><span>研稿 / 科研写作工作台 · 公开版</span><span>提示词来源 <a href="https://github.com/Leey21/awesome-ai-research-writing" target="_blank" rel="noopener noreferrer">Leey21 · awesome-ai-research-writing ↗</a> · <a href="https://github.com/zhaoming2026/research-writing-workbench" target="_blank" rel="noopener noreferrer">本项目源码 ↗</a></span></footer>
+<footer><button id="mobile-install" class="text-button" type="button">安装到手机</button><span>研稿 / 科研写作工作台 · 公开版</span><span>提示词来源 <a href="https://github.com/Leey21/awesome-ai-research-writing" target="_blank" rel="noopener noreferrer">Leey21 · awesome-ai-research-writing ↗</a> · <a href="https://github.com/zhaoming2026/research-writing-workbench" target="_blank" rel="noopener noreferrer">本项目源码 ↗</a></span></footer>
 </main>
 <dialog id="model-dialog" class="model-dialog">
 <div class="dialog-heading"><div><div class="eyebrow">MODEL CONNECTION</div><h2>选择你使用的 AI</h2></div><button id="model-close" class="icon-button" aria-label="关闭模型设置">×</button></div>
@@ -39,4 +39,9 @@
 
 <dialog id="external-dialog"><div class="dialog-heading"><div><div class="eyebrow">ORIGINAL TO FINAL</div><h2>导入已有终稿</h2></div><button id="external-close" class="icon-button" aria-label="关闭终稿导入">×</button></div><p>以当前粘贴内容和所选稿件块作为原文。粘贴在 Codex、ChatGPT、Claude 或其他工具中得到的最终正文；参考资料不会计入原稿。</p><label>最终正文<textarea id="external-text" class="manuscript" placeholder="粘贴最终修改稿正文，保留段落；不含过程说明。"></textarea></label><label>也可导入终稿文件<input id="external-file" type="file" accept=".docx,.txt,.md,.tex"></label><button id="external-compare" class="primary">生成累计对照 →</button></dialog>
 
-<script src="./app.js" type="module"></script></body></html>
+<script src="./app.js" type="module"></script><dialog id="install-dialog" aria-labelledby="install-title">
+<div class="dialog-heading"><h2 id="install-title">把研稿安装到手机</h2></div>
+<p><b>iPhone／iPad</b> 用 Safari 打开，点「分享」，再点「添加到主屏幕」。</p>
+<p><b>Android</b> 用 Chrome 或支持安装的浏览器打开，在菜单中选择「安装应用」或「添加到主屏幕」。</p>
+<form method="dialog"><button class="primary">完成</button></form>
+</dialog><script type="module" src="./mobile-install.js"></script></body></html>

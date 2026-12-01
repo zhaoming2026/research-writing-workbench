@@ -25,3 +25,6 @@ footer a, .source-access a { color: inherit; text-underline-offset: 3px; }
   .comparison-table tr { break-inside: avoid; }
   .reason-edit { resize: none; border: 0; width: 100%; min-height: 5em; background: transparent; }
 }
+
+body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#install-dialog{width:min(460px,calc(100% - 32px))}#install-dialog p{line-height:1.7}

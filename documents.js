@@ -161,7 +161,8 @@ export async function importDocument(body) {
       .map((text, i) => ({ text, location: '文本段落 ' + (i + 1), kind: 'paragraph' }));
     result = { blocks, warnings: [] };
   } else throw Error('请选择 PDF、DOCX、TXT、Markdown、LaTeX、CSV 或 JSON。');
-  const id = crypto.randomUUID();
+  const id = globalThis.crypto?.randomUUID?.() || globalThis.nativeWorkbench?.documentId()
+    || Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   const blocks = result.blocks.map((block, i) => ({ ...block, id: 'B' + String(i + 1).padStart(4, '0') }));
   if (!blocks.length && !result.page_count) throw Error('文件没有可用于处理的正文。');
   const doc = { id, filename: body.filename, blocks, warnings: result.warnings,

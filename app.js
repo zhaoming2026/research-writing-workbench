@@ -355,12 +355,13 @@ async function act(mode) {
     }
   } catch (error) { message(error.message, 'error'); } finally { busy(false); }
 }
-function save(data, name, type = 'text/markdown;charset=utf-8') {
+async function save(data, name, type = 'text/markdown;charset=utf-8') {
+  if (globalThis.nativeWorkbench) return globalThis.nativeWorkbench.shareFile(data, name, type);
   const link = el('a'); link.href = URL.createObjectURL(new Blob([data], { type })); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
 }
 async function download(body) {
   const file = await exportDocument(body);
-  if (file) save(file.data, file.name, file.type);
+  if (file) await save(file.data, file.name, file.type);
 }
 function exportText() {
   if (state.tab === 'prompt') return state.prompt;
@@ -369,11 +370,11 @@ function exportText() {
 }
 async function exportFile() {
   try {
-    if (state.tab === 'prompt') return save(state.prompt, '科研写作执行提示词.md');
+    if (state.tab === 'prompt') return await save(state.prompt, '科研写作执行提示词.md');
     const format = $('#export-format').value;
     if (format === 'json') {
       const comparison = { ...state.comparison, rows: state.comparison.rows.map(row => state.reasonEdits[row.id] ? { ...row, explanation: state.reasonEdits[row.id].text, explanation_source: 'supplied_user' } : row) };
-      return save(JSON.stringify({ ...state.result, comparison, source_scope: state.resultBody }, null, 2), '科研写作处理记录.json', 'application/json');
+      return await save(JSON.stringify({ ...state.result, comparison, source_scope: state.resultBody }, null, 2), '科研写作处理记录.json', 'application/json');
     }
     if (format === 'print') { tab('comparison'); window.print(); return; }
     busy(true, '正在生成导出文件。'); await download({ ...comparisonPayload(), format }); message('文件已生成并下载。');
@@ -422,7 +423,7 @@ $('#document-close').onclick = $('#document-done').onclick = () => { $('#documen
 $('#page-select').onchange = renderBlocks;
 $('#select-all-blocks').onclick = () => { state.selection[state.inspecting.id] = state.inspecting.blocks.map(block => block.id); renderBlocks(); renderDocuments(); };
 $('#clear-blocks').onclick = () => { state.selection[state.inspecting.id] = []; renderBlocks(); renderDocuments(); };
-$('#export-recognition').onclick = () => save(JSON.stringify({ ...state.inspecting, corrections: state.edits[state.inspecting.id], selected_blocks: state.selection[state.inspecting.id], review_records: state.reviews[state.inspecting.id] }, null, 2), '识别核对记录.json', 'application/json');
+$('#export-recognition').onclick = () => save(JSON.stringify({ ...state.inspecting, corrections: state.edits[state.inspecting.id], selected_blocks: state.selection[state.inspecting.id], review_records: state.reviews[state.inspecting.id] }, null, 2), '识别核对记录.json', 'application/json').catch(error => message(error.message, 'error'));
 $('#external-open').onclick = () => $('#external-dialog').showModal(); $('#external-close').onclick = () => $('#external-dialog').close();
 $('#external-file').onchange = async event => {
   try { const file = event.target.files[0]; if (!file) return; const doc = await api('/api/documents', { filename: file.name, content_base64: await readFile(file) }); $('#external-text').value = doc.text; removeDocument(doc.id); }
@@ -439,6 +440,6 @@ $('#external-compare').onclick = async () => {
   } catch (error) { message(error.message, 'error'); } finally { busy(false); }
 };
 document.querySelectorAll('.tab').forEach(button => { button.onclick = () => tab(button.dataset.tab); });
-$('#copy').onclick = async () => { try { await navigator.clipboard.writeText(exportText()); message('已复制。'); } catch { message('请在结果区域选中文字复制。', 'error'); } };
+$('#copy').onclick = async () => { try { if (globalThis.nativeWorkbench) await globalThis.nativeWorkbench.writeClipboard(exportText()); else await navigator.clipboard.writeText(exportText()); message('已复制。'); } catch { message('请在结果区域选中文字复制。', 'error'); } };
 $('#download').onclick = exportFile;
 api('/api/health').then(health => { state.serverModel = health.model_configured; return api('/api/catalog'); }).then(async catalog => { state.tasks = catalog.tasks; renderTasks(); await loadProviders(); }).catch(error => { message(error.message, 'error'); $('#model-dialog').showModal(); });

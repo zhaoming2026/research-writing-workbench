@@ -1,3 +1,6 @@
+import { bindTemplate, orderTasks, selectTasks } from './task-rules.mjs';
+export { orderTasks, selectTasks } from './task-rules.mjs';
+
 async function loadAsset(path, method) {
   const response = await fetch(new URL(path, import.meta.url));
   if (!response.ok) throw Error('工作台资源载入失败，请刷新页面后重试。');
@@ -20,6 +23,7 @@ export function sourceUrl(meta) {
 catalog.then(data => { sourceFileLink.href = sourceUrl(data.source); }).catch(() => {});
 
 async function sha256(bytes) {
+  if (!globalThis.crypto?.subtle && globalThis.nativeWorkbench) return globalThis.nativeWorkbench.sha256(bytes);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('');
 }
@@ -30,12 +34,23 @@ async function verifySource(bytes, meta) {
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 
+async function rememberSource(bytes, meta) {
+  sourceText = await verifySource(bytes, meta);
+  try {
+    const cache = await caches.open('research-writing-verified-source');
+    await cache.put(new URL('./verified-' + meta.readme_sha256, import.meta.url), new Response(bytes));
+  } catch {
+    // The active session still has its verified source if persistent storage is unavailable.
+  }
+  return sourceText;
+}
+
 sourceUpload.onchange = async () => {
   try {
     const file = sourceUpload.files[0];
     if (!file) return;
     if (file.size > 1024 * 1024) throw Error('请选择原帖的 README.md 文件。');
-    sourceText = await verifySource(await file.arrayBuffer(), (await catalog).source);
+    await rememberSource(await file.arrayBuffer(), (await catalog).source);
   } catch (error) {
     sourceStatus.textContent = error.message;
   } finally { sourceUpload.value = ''; }
@@ -47,11 +62,26 @@ async function getSource(meta) {
     sourceStatus.textContent = '正在从原作者仓库读取固定版本……';
     sourceRequest = (async () => {
       try {
+        if (globalThis.nativeWorkbench) {
+          const bundled = await fetch(new URL('./original-readme.md', import.meta.url));
+          if (!bundled.ok) throw Error('安装包中的规则未读取。');
+          sourceText = await verifySource(await bundled.arrayBuffer(), meta);
+          return sourceText;
+        }
+        try {
+          const cache = await caches.open('research-writing-verified-source');
+          const cached = await cache.match(new URL('./verified-' + meta.readme_sha256, import.meta.url));
+          if (cached) {
+            sourceText = await verifySource(await cached.arrayBuffer(), meta);
+            return sourceText;
+          }
+        } catch {
+          // A corrupt or unavailable cache can be replaced by the pinned upstream version.
+        }
         const url = `https://raw.githubusercontent.com/${meta.repository}/${meta.commit}/README.md`;
         const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(9000) });
         if (!response.ok) throw Error('原帖资源未返回。');
-        sourceText = await verifySource(await response.arrayBuffer(), meta);
-        return sourceText;
+        return await rememberSource(await response.arrayBuffer(), meta);
       } catch {
         if (sourceText) return sourceText;
         sourceStatus.textContent = '原帖暂未加载。请下载固定版本的原版 README.md 并导入。';
@@ -77,64 +107,8 @@ export async function templateFor(task, meta) {
   return value;
 }
 
-export function selectTasks(data, ids) {
-  const tasks = ids.map(id => data.tasks.find(task => task.id === String(id).padStart(2, '0')));
-  if (tasks.some(task => !task) || new Set(tasks).size !== tasks.length) {
-    throw Error('功能选择包含未知或重复编号。');
-  }
-  for (const [a, b, label] of [
-    ['05', '06', '精简与扩写'], ['01', '03', '不同翻译格式'], ['01', '02', '相反翻译方向'],
-    ['03', '02', '相反翻译方向'], ['07', '08', '不同润色语言'], ['10', '11', '不同自然化语言']
-  ]) {
-    if (tasks.some(t => t.id === a) && tasks.some(t => t.id === b)) {
-      throw Error(`功能 ${a} 与 ${b} 的目标冲突（${label}），请分别处理。`);
-    }
-  }
-  return tasks;
-}
-
-export function orderTasks(tasks) {
-  const ids = tasks.map(t => t.id);
-  const order = ids.includes('01') || ids.includes('03')
-    ? ['04', '08', '11', '01', '03', '07', '10', '05', '06', '09']
-    : ids.includes('02') ? ['07', '10', '05', '06', '02', '08', '11', '09']
-      : ['04', '07', '08', '05', '06', '10', '11', '09'];
-  const rank = task => order.includes(task.id) ? order.indexOf(task.id) : 100 + Number(task.id);
-  return [...tasks].sort((a, b) => rank(a) - rank(b));
-}
-
-function section(text, names) {
-  const heading = /^\s*(?:#{1,6}\s*)?(?:\d+(?:\.\d+)*[.)、]?\s*)?(Abstract|摘要|关键词|Keywords|Introduction|引言|Methods?|Methodology|Materials and Methods|方法|材料与方法|实验方法|计算方法|Results?|结果|Discussion|讨论|Conclusions?|结论|References|参考文献)(?=\s|[:：]|$)\s*[:：]?\s*(.*)$/i;
-  const lines = [];
-  let active = false;
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.match(heading);
-    if (!match) {
-      if (active) lines.push(line);
-      continue;
-    }
-    if (active) break;
-    if (names.includes(match[1].toLowerCase())) {
-      active = true;
-      lines.push(match[2]);
-    }
-  }
-  return lines.join('\n').trim();
-}
-
 export async function bindTask(task, meta, profile, text, material = text) {
-  const template = await templateFor(task, meta);
-  const values = {
-    field: profile.field,
-    research_direction: profile.research_direction,
-    venue_scope: profile.target_venue || profile.field + '领域的学术期刊或会议规范',
-    glossary_examples: '本研究的专有名词、关键方法与通用缩写',
-    input_text: text,
-    abstract: section(material, ['abstract', '摘要']) || '未定位到单独摘要。检查本次完整材料，缺少时说明，不编造。',
-    methodology: section(material, ['method', 'methods', 'methodology', 'materials and methods', '方法', '材料与方法', '实验方法', '计算方法']) || text,
-  };
-  return '研究领域：' + values.field + '\n具体研究方向：' + values.research_direction + '\n\n'
-    + template.replace(/\{\{(\w+)\}\}/g, (full, name) => values[name] ?? full);
+  return bindTemplate(await templateFor(task, meta), profile, text, material);
 }
 
 export async function prepare(body, material) {

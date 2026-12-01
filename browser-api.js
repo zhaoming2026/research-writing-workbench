@@ -39,7 +39,9 @@ async function requestModel(config, path, payload, { listing = false } = {}) {
   } else if (config.api_key) headers.Authorization = 'Bearer ' + config.api_key;
   let response;
   try {
-    response = await fetch(endpoint + path, {
+    if (globalThis.nativeWorkbench && url.protocol === 'https:') {
+      response = await globalThis.nativeWorkbench.requestModel(endpoint + path, headers, payload);
+    } else response = await fetch(endpoint + path, {
       method: payload ? 'POST' : 'GET', headers,
       ...(payload ? { body: JSON.stringify(payload) } : {}),
       credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(120000),
